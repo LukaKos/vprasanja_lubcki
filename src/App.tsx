@@ -94,7 +94,167 @@ export default function App() {
           );
         }
       } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const question = questions[current];
+  const selected = question ? answers[question.id] : undefined;
+
+  const choose = (name: PersonName) => {
+    if (!question) return;
+    setError(null);
+    setAnswers((previous) => ({ ...previous, [question.id]: name }));
+  };
+
+  const submit = async () => {
+    if (questions.length === 0 || questions.some((item) => !answers[item.id])) {
+      setError('Please answer every question before submitting.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      // Use the real question IDs fetched from Supabase, not hard-coded IDs.
+      // Normalize names to lowercase to match the allowed_names/check constraint.
+      const rows = questions.map((item) => ({
+        question_id: item.id,
+        name: answers[item.id].toLowerCase(),
+      }));
+
+      const { error: insertError } = await supabase.from('votes').insert(rows);
+      if (insertError) throw insertError;
+
+      setCounts(await fetchCounts(questions));
+      setPhase('done');
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'Your answers could not be saved. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const restart = () => {
+    setAnswers({});
+    setCurrent(0);
+    setPhase('quiz');
+    setError(null);
+  };
+
+  const totalVotes = counts
+    ? Object.values(counts).reduce(
+        (sum, questionCounts) =>
+          sum + Object.values(questionCounts).reduce((a, b) => a + b, 0),
+        0,
+      )
+    : 0;
+
+  return (
+    <div className="min-h-screen bg-neutral-950 text-neutral-100">
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
+        <header className="mb-10 text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-xs font-medium tracking-wide text-neutral-300">
+            <Users className="h-3.5 w-3.5" />
+            {totalVotes} {totalVotes === 1 ? 'vote' : 'votes'} so far
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Who Is Most Likely?
+          </h1>
+          <p className="mt-3 text-neutral-400">
+            {phase === 'quiz'
+              ? 'Answer each question by picking one person, then submit.'
+              : 'Here is what everyone has answered so far.'}
+          </p>
+        </header>
+
+        {error && (
+          <div className="mb-6 flex items-start gap-2 rounded-xl border border-red-900 bg-red-950/60 px-4 py-3 text-sm text-red-300">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-neutral-400">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            Loading questions...
+          </div>
+        )}
+
+        {!loading && !error && questions.length === 0 && (
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 text-neutral-300">
+            No questions were found in the database.
+          </div>
+        )}
+
+        {!loading && phase === 'quiz' && question && counts && (
+          <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-6 shadow-xl sm:p-8">
+            <div className="mb-6 flex items-center justify-between">
+              <span className="text-sm font-medium text-neutral-400">
+                Question {current + 1} of {questions.length}
+              </span>
+              <div className="flex gap-1.5">
+                {questions.map((item, index) => (
+                  <span
+                    key={item.id}
+                    className={`h-1.5 w-6 rounded-full transition-colors ${
+                      index < current
+                        ? 'bg-emerald-500'
+                        : index === current
+                          ? 'bg-neutral-100'
+                          : 'bg-neutral-700'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <h2 className="mb-6 text-xl font-semibold leading-snug">
+              {question.text}
+            </h2>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {NAMES.map((name) => {
+                const active = selected === name;
+                return (
                   <button
+                    key={name}
+                    onClick={() => choose(name)}
+                    className={`rounded-xl border px-4 py-3.5 text-base font-semibold capitalize transition-all duration-150 active:scale-95 ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300 shadow-[0_0_0_1px] shadow-emerald-500'
+                        : 'border-neutral-700 bg-neutral-800/60 text-neutral-200 hover:border-neutral-500 hover:bg-neutral-800'
+                    }`}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-8 flex items-center justify-between">
+              <button
+                onClick={() => setCurrent((value) => Math.max(0, value - 1))}
+                disabled={current === 0 || submitting}
+                className="rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-400 transition-colors hover:text-neutral-200 disabled:pointer-events-none disabled:opacity-40"
+              >
+                Back
+              </button>
+
+              {current < questions.length - 1 ? (
+                <button
                   onClick={() => setCurrent((value) => value + 1)}
                   disabled={!selected || submitting}
                   className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-neutral-950 transition-all hover:bg-emerald-400 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
