@@ -1,4 +1,4 @@
-export const NAMES = ['nika', 'maria', 'tai', 'zika', 'azbe', 'luka'] as const;
+export const NAMES = ['nika', 'maria', 'tai', 'ziga', 'azbe', 'luka'] as const;
 
 export type PersonName = (typeof NAMES)[number];
 
