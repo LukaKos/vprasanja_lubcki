@@ -153,13 +153,19 @@ export default function App() {
     setError(null);
   };
 
-  const totalVotes = counts
+  // One completed submission inserts one vote row for every question.
+  // Divide total answer rows by the number of questions to count submissions.
+  const totalAnswerRows = counts
     ? Object.values(counts).reduce(
         (sum, questionCounts) =>
           sum + Object.values(questionCounts).reduce((a, b) => a + b, 0),
         0,
       )
     : 0;
+  const totalVotes =
+    questions.length > 0
+      ? Math.floor(totalAnswerRows / questions.length)
+      : 0;
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
@@ -205,20 +211,6 @@ export default function App() {
               <span className="text-sm font-medium text-neutral-400">
                 Question {current + 1} of {questions.length}
               </span>
-              <div className="flex gap-1.5">
-                {questions.map((item, index) => (
-                  <span
-                    key={item.id}
-                    className={`h-1.5 w-6 rounded-full transition-colors ${
-                      index < current
-                        ? 'bg-emerald-500'
-                        : index === current
-                          ? 'bg-neutral-100'
-                          : 'bg-neutral-700'
-                    }`}
-                  />
-                ))}
-              </div>
             </div>
 
             <h2 className="mb-6 text-xl font-semibold leading-snug">
@@ -226,22 +218,15 @@ export default function App() {
             </h2>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {NAMES.map((name) => {
-                const active = selected === name;
-                return (
-                  <button
-                    key={name}
-                    onClick={() => choose(name)}
-                    className={`rounded-xl border px-4 py-3.5 text-base font-semibold capitalize transition-all duration-150 active:scale-95 ${
-                      active
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300 shadow-[0_0_0_1px] shadow-emerald-500'
-                        : 'border-neutral-700 bg-neutral-800/60 text-neutral-200 hover:border-neutral-500 hover:bg-neutral-800'
-                    }`}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
+              {NAMES.map((name) => (
+                <button
+                  key={name}
+                  onClick={() => choose(name)}
+                  className="rounded-xl border border-neutral-700 bg-neutral-800/60 px-4 py-3.5 text-base font-semibold capitalize text-neutral-200 transition-all duration-150 hover:border-neutral-500 hover:bg-neutral-800 active:scale-95"
+                >
+                  {name}
+                </button>
+              ))}
             </div>
 
             <div className="mt-8 flex items-center justify-between">
